@@ -2,6 +2,8 @@
 
 基于 Go 标准 HTTP 服务、SQLite 和嵌入式模板的单体个人主页与私密留言系统。根目录保留最小部署文件；数据、发布物和媒体相互分离。
 
+访问 `/` 即为个人网站首页，HTML 源文件位于 `web/templates/index.html`，页面文案和语言切换由 HTML/JavaScript 提供；Go 只在服务端注入可配置的托管名称。
+
 ## 目录
 
 ```text
@@ -9,7 +11,7 @@ cmd/server/              程序入口
 internal/auth/           Argon2id 密码哈希
 internal/db/             SQLite 打开、迁移与类型
 internal/guestbook/      HTTP 业务与权限
-web/templates/           主页、留言、查回复、管理后台
+web/templates/           首页（GET /）、留言、查回复、管理后台
 web/static/              样式和前端脚本
 deploy/guestbook.service systemd 示例
 Dockerfile
