@@ -15,6 +15,8 @@ const i18n = {
     contactTitle:'Contact',emailLabel:'Email:',wechatLabel:'WeChat Official Account:',wechatName:'太爱自由',guestbookTip:'Visitor Notes',
     guestbookLink:'→ Open Guestbook',footerText:'© 2026 Xufa Liu · Personal Website · Hosted on ',guestbookTitle:'Guestbook',backHome:'Back to Home',replyQuestion:'Do you need a reply?'}
 };
+const basePath=(document.body?.dataset.basePath||'').replace(/\/$/,'');
+const appPath=path=>`${basePath}${path}`;
 let lang='zh-CN';
 try{if(localStorage.getItem('site-lang')&&i18n[localStorage.getItem('site-lang')])lang=localStorage.getItem('site-lang')}catch(e){}
 function setLang(next){
@@ -37,7 +39,7 @@ if(guestForm){
     const body={title:fd.get('title'),nickname:fd.get('nickname'),content:fd.get('content'),email:fd.get('email')||'',lang,need_reply:need,
       username:need?fd.get('username'):'',password:need?fd.get('password'):''};
     try{
-      const res=await fetch('/api/threads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const res=await fetch(appPath('/api/threads'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       const data=await res.json();
       if(!res.ok||!data.ok){status.textContent=data.suggested_username?`${data.error||'提交失败'}，可试试：${data.suggested_username}`:(data.error||'提交失败');return}
       guestForm.hidden=true;
@@ -85,9 +87,9 @@ if(loginForm){
   loginForm.addEventListener('submit',async e=>{
     e.preventDefault();const status=document.getElementById('login-status');status.textContent='正在登录...';
     try{
-      const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:loginForm.elements.username.value.trim(),password:pass.value})});
+      const res=await fetch(appPath('/api/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:loginForm.elements.username.value.trim(),password:pass.value})});
       const data=await res.json();if(!res.ok||!data.ok){status.textContent=data.error||'账号或密码错误';return}
-      const mine=await fetch('/api/me',{credentials:'same-origin'});const mineData=await mine.json();
+      const mine=await fetch(appPath('/api/me'),{credentials:'same-origin'});const mineData=await mine.json();
       if(!mine.ok){status.textContent=mineData.error||'读取失败';return}
       loginForm.hidden=true;const panel=document.getElementById('reply-results');panel.hidden=false;
       panel.innerHTML=(mineData.threads||[]).map(t=>`<article class="card"><h2>${escapeHtml(t.title)}</h2><p>${escapeHtml(t.content)}</p>${t.reply_content?`<div class="reply"><strong>后台回复：</strong><br>${escapeHtml(t.reply_content)}</div>`:'<p>已提交，暂无回复。</p>'}</article>`).join('')||'<p>该账号名下暂无关联的私密留言。</p>';
@@ -102,13 +104,13 @@ if(loadAdmin){
 async function loadAdminThreads(){
   const key=document.getElementById('admin-key').value.trim();const status=document.getElementById('admin-status');
   if(!key){status.textContent='请输入 ADMIN_KEY';return}
-  const res=await fetch('/api/admin/threads',{headers:{'X-Admin-Key':key}});const data=await res.json();
+  const res=await fetch(appPath('/api/admin/threads'),{headers:{'X-Admin-Key':key}});const data=await res.json();
   if(!res.ok||!data.ok){status.textContent=data.error||'加载失败';return}
   status.textContent=`共 ${data.threads.length} 条留言`;
   document.getElementById('admin-list').innerHTML=data.threads.map(t=>`<article class="card"><div>${escapeHtml(t.nickname)} · ${escapeHtml(t.thread_id)} · ${escapeHtml(t.account_username)}</div><h2>${escapeHtml(t.title)}</h2><p>${escapeHtml(t.content)}</p>${t.need_reply?`<textarea id="reply-${escapeHtml(t.thread_id)}" rows="3">${escapeHtml(t.reply_content||'')}</textarea><button type="button" onclick="saveReply('${escapeHtml(t.thread_id)}')">保存回复</button>`:'<p>不需要回复</p>'}</article>`).join('');
 }
 async function saveReply(threadId){
   const key=document.getElementById('admin-key').value.trim();
-  const el=document.getElementById('reply-'+threadId);const res=await fetch('/api/admin/threads/'+encodeURIComponent(threadId)+'/reply',{method:'PATCH',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify({reply_content:el.value})});
+  const el=document.getElementById('reply-'+threadId);const res=await fetch(appPath('/api/admin/threads/'+encodeURIComponent(threadId)+'/reply'),{method:'PATCH',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify({reply_content:el.value})});
   const data=await res.json();el.nextSibling.textContent=res.ok&&data.ok?' 已保存':' 保存失败';
 }

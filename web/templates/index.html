@@ -104,7 +104,7 @@
     }
   </style>
 </head>
-<body>
+<body data-base-path="{{.BasePath}}">
   <main>
     <div class="header-top">
       <h1 data-i18n="name">刘旭发</h1>
@@ -172,7 +172,7 @@
 
     <section class="guestbook-bar" aria-label="留言入口">
       <span data-i18n="guestbookTip">访客留言</span>
-      <a href="/guestbook.html" data-i18n="guestbookLink">→ 前往留言板</a>
+      <a href="{{.BasePath}}/guestbook.html" data-i18n="guestbookLink">→ 前往留言板</a>
     </section>
   </main>
 
@@ -183,6 +183,6 @@
     </p>
   </footer>
 
-  <script src="/static/app.js"></script>
+  <script src="{{.BasePath}}/static/app.js"></script>
 </body>
 </html>

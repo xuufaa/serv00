@@ -19,6 +19,12 @@ esac
 case "$LISTEN_ADDR" in
   *[!A-Za-z0-9.:]*) fail "LISTEN_ADDR contains unsupported characters" ;;
 esac
+case "$PORT" in
+  ''|*[!0-9]*) fail "PORT must be a number from 1 to 65535" ;;
+esac
+if ! awk -v port="$PORT" 'BEGIN { exit !(port >= 1 && port <= 65535) }'; then
+  fail "PORT must be a number from 1 to 65535"
+fi
 case "$VERSION" in
   latest) ;;
   *[!A-Za-z0-9._-]*) fail "VERSION contains unsupported characters" ;;
@@ -44,7 +50,9 @@ fi
 
 TMP_BIN=$(mktemp "${TMPDIR:-/tmp}/guestbook.XXXXXX")
 TMP_SUMS=$(mktemp "${TMPDIR:-/tmp}/guestbook-sums.XXXXXX")
-trap 'rm -f "$TMP_BIN" "$TMP_SUMS"' EXIT HUP INT TERM
+TMP_PROXY=$(mktemp "${TMPDIR:-/tmp}/guestbook-proxy.XXXXXX")
+TMP_HTACCESS=$(mktemp "${TMPDIR:-/tmp}/guestbook-htaccess.XXXXXX")
+trap 'rm -f "$TMP_BIN" "$TMP_SUMS" "$TMP_PROXY" "$TMP_HTACCESS"' EXIT HUP INT TERM
 
 download() {
   url=$1
@@ -60,19 +68,24 @@ download() {
   fi
 }
 
+verify_checksum() {
+  file=$1
+  asset=$2
+  expected=$(awk -v name="$asset" '$2 == name { print $1; exit }' "$TMP_SUMS")
+  [ -n "$expected" ] || fail "release checksum is missing for ${asset}"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual=$(sha256sum "$file" | awk '{ print $1 }')
+  elif command -v sha256 >/dev/null 2>&1; then
+    actual=$(sha256 -q "$file")
+  else
+    fail "sha256sum or sha256 is required to verify release assets"
+  fi
+  [ "$expected" = "$actual" ] || fail "checksum does not match for ${asset}"
+}
+
 download "${RELEASE_URL}/${ASSET}" "$TMP_BIN" || fail "could not download ${ASSET}; publish a release first"
 download "${RELEASE_URL}/SHA256SUMS" "$TMP_SUMS" || fail "could not download release checksums"
-
-EXPECTED=$(awk -v asset="$ASSET" '$2 == asset { print $1 }' "$TMP_SUMS")
-[ -n "$EXPECTED" ] || fail "release checksum is missing for ${ASSET}"
-if command -v sha256sum >/dev/null 2>&1; then
-  ACTUAL=$(sha256sum "$TMP_BIN" | awk '{ print $1 }')
-elif command -v sha256 >/dev/null 2>&1; then
-  ACTUAL=$(sha256 -q "$TMP_BIN")
-else
-  fail "sha256sum or sha256 is required to verify the downloaded binary"
-fi
-[ "$EXPECTED" = "$ACTUAL" ] || fail "downloaded binary checksum does not match"
+verify_checksum "$TMP_BIN" "$ASSET"
 
 copy_media() {
   destination=$1
@@ -203,9 +216,50 @@ install_user() {
   data_dir="$app_dir/data"
   env_file="$app_dir/guestbook.env"
   user_listen_addr=$LISTEN_ADDR
-  case "$user_listen_addr" in
-    *[!A-Za-z0-9.:]*) fail "LISTEN_ADDR contains unsupported characters" ;;
-  esac
+  proxy_enabled=0
+  if [ -n "${WEB_ROOT:-}" ]; then
+    proxy_enabled=1
+    web_root=$WEB_ROOT
+    proxy_dir="$web_root/guestbook"
+    case "$user_listen_addr" in
+      127.0.0.1:*) proxy_port=${user_listen_addr#127.0.0.1:} ;;
+      *) fail "Serv00 path proxy requires LISTEN_ADDR=127.0.0.1:PORT" ;;
+    esac
+    case "$proxy_port" in
+      ''|*[!0-9]*) fail "the Serv00 proxy port must be a number from 1 to 65535" ;;
+    esac
+    if ! awk -v port="$proxy_port" 'BEGIN { exit !(port >= 1 && port <= 65535) }'; then
+      fail "the Serv00 proxy port must be a number from 1 to 65535"
+    fi
+    case "$web_root" in
+      /*) ;;
+      *) fail "WEB_ROOT must be an absolute path" ;;
+    esac
+    [ -d "$web_root" ] || fail "website document root not found: $web_root"
+
+    download "${RELEASE_URL}/guestbook-proxy.php" "$TMP_PROXY" || fail "release is missing guestbook-proxy.php; install a release with subpath proxy support"
+    download "${RELEASE_URL}/guestbook-proxy.htaccess" "$TMP_HTACCESS" || fail "release is missing guestbook-proxy.htaccess"
+    verify_checksum "$TMP_PROXY" "guestbook-proxy.php"
+    verify_checksum "$TMP_HTACCESS" "guestbook-proxy.htaccess"
+
+    if [ -e "$proxy_dir/index.php" ] && ! grep -Fq 'managed-by-xuufaa-serv00' "$proxy_dir/index.php"; then
+      fail "refusing to overwrite existing file: $proxy_dir/index.php"
+    fi
+    if [ -e "$proxy_dir/.htaccess" ] && ! grep -Fq 'managed-by-xuufaa-serv00' "$proxy_dir/.htaccess"; then
+      fail "refusing to overwrite existing file: $proxy_dir/.htaccess"
+    fi
+    if [ -e "$proxy_dir/guestbook-proxy-config.php" ] && ! grep -Fq 'managed-by-xuufaa-serv00' "$proxy_dir/guestbook-proxy-config.php"; then
+      fail "refusing to overwrite existing file: $proxy_dir/guestbook-proxy-config.php"
+    fi
+    if [ -f "$env_file" ]; then
+      if grep -q '^BASE_PATH=' "$env_file"; then
+        grep -qx 'BASE_PATH=/guestbook' "$env_file" || fail "set BASE_PATH=/guestbook in $env_file"
+      fi
+      if grep -q '^TRUST_PROXY=' "$env_file"; then
+        grep -qx 'TRUST_PROXY=1' "$env_file" || fail "set TRUST_PROXY=1 in $env_file for the trusted local PHP proxy"
+      fi
+    fi
+  fi
 
   mkdir -p "$app_dir/media" "$data_dir"
   if [ -x "$app_dir/stop.sh" ]; then
@@ -218,8 +272,21 @@ install_user() {
 
   if [ ! -f "$env_file" ]; then
     umask 077
-    printf 'LISTEN_ADDR=%s\nDB_PATH=%s/guestbook.db\nADMIN_KEY=%s\nHOST_NAME=%s\nMEDIA_DIR=%s/media\n' \
-      "$user_listen_addr" "$data_dir" "$(make_key)" "$HOST_NAME" "$app_dir" > "$env_file"
+    if [ "$proxy_enabled" -eq 1 ]; then
+      printf 'LISTEN_ADDR=%s\nDB_PATH=%s/guestbook.db\nADMIN_KEY=%s\nHOST_NAME=%s\nMEDIA_DIR=%s/media\nBASE_PATH=/guestbook\nTRUST_PROXY=1\n' \
+        "$user_listen_addr" "$data_dir" "$(make_key)" "$HOST_NAME" "$app_dir" > "$env_file"
+    else
+      printf 'LISTEN_ADDR=%s\nDB_PATH=%s/guestbook.db\nADMIN_KEY=%s\nHOST_NAME=%s\nMEDIA_DIR=%s/media\n' \
+        "$user_listen_addr" "$data_dir" "$(make_key)" "$HOST_NAME" "$app_dir" > "$env_file"
+    fi
+  fi
+  if [ "$proxy_enabled" -eq 1 ]; then
+    if ! grep -q '^BASE_PATH=' "$env_file"; then
+      printf 'BASE_PATH=/guestbook\n' >> "$env_file"
+    fi
+    if ! grep -q '^TRUST_PROXY=' "$env_file"; then
+      printf 'TRUST_PROXY=1\n' >> "$env_file"
+    fi
   fi
   chmod 0600 "$env_file"
 
@@ -228,12 +295,14 @@ install_user() {
 set -eu
 app_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 . "$app_dir/guestbook.env"
+BASE_PATH=${BASE_PATH:-}
+TRUST_PROXY=${TRUST_PROXY:-}
 if [ -f "$app_dir/server.pid" ] && kill -0 "$(cat "$app_dir/server.pid")" 2>/dev/null; then
   echo "Guestbook is already running (pid $(cat "$app_dir/server.pid"))."
   exit 0
 fi
 nohup env LISTEN_ADDR="$LISTEN_ADDR" DB_PATH="$DB_PATH" ADMIN_KEY="$ADMIN_KEY" \
-  HOST_NAME="$HOST_NAME" MEDIA_DIR="$MEDIA_DIR" "$app_dir/server" \
+  HOST_NAME="$HOST_NAME" MEDIA_DIR="$MEDIA_DIR" BASE_PATH="$BASE_PATH" TRUST_PROXY="$TRUST_PROXY" "$app_dir/server" \
   >> "$app_dir/server.log" 2>&1 </dev/null &
 pid=$!
 echo "$pid" > "$app_dir/server.pid"
@@ -276,9 +345,27 @@ rm -f "$pid_file"
 echo "Guestbook stopped."
 STOP
   chmod 0700 "$app_dir/start.sh" "$app_dir/stop.sh"
+  if [ "$proxy_enabled" -eq 1 ]; then
+    mkdir -p "$proxy_dir"
+    cp "$TMP_PROXY" "$proxy_dir/index.php"
+    cp "$TMP_HTACCESS" "$proxy_dir/.htaccess"
+    cat > "$proxy_dir/guestbook-proxy-config.php" <<CONFIG
+<?php
+// managed-by-xuufaa-serv00
+return ['port' => $proxy_port, 'base_path' => '/guestbook'];
+CONFIG
+    chmod 0644 "$proxy_dir/index.php" "$proxy_dir/.htaccess" "$proxy_dir/guestbook-proxy-config.php"
+  fi
   sh "$app_dir/start.sh"
   echo "Admin key is stored in ${env_file}."
-  echo "Configure your hosting panel's reverse proxy to ${user_listen_addr}; DNS/HTTPS and reboot persistence remain provider-specific."
+  if [ "$proxy_enabled" -eq 1 ]; then
+    echo "Personal site and guestbook proxy installed at ${proxy_dir}."
+    echo "Open https://xuufaa.com/guestbook/; no DNS change is required."
+    echo "Verify PHP cURL and Apache rewrite support; configure Serv00 process persistence separately."
+  else
+    echo "Guestbook installed as a standalone service at ${user_listen_addr}."
+    echo "Configure a reverse proxy and process persistence separately."
+  fi
 }
 
 case "$GOOS" in

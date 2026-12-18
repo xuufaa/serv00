@@ -20,6 +20,10 @@ func main() {
 	if adminKey == "" {
 		log.Fatal("ADMIN_KEY is required")
 	}
+	basePath, err := guestbook.NormalizeBasePath(os.Getenv("BASE_PATH"))
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	store, err := db.Open(dbPath)
 	if err != nil {
@@ -28,10 +32,12 @@ func main() {
 	defer store.Close()
 
 	srv := &guestbook.Server{
-		DB:       store,
-		AdminKey: adminKey,
-		HostName: env("HOST_NAME", "本站"),
-		MediaDir: env("MEDIA_DIR", "./media"),
+		DB:         store,
+		AdminKey:   adminKey,
+		HostName:   env("HOST_NAME", "本站"),
+		MediaDir:   env("MEDIA_DIR", "./media"),
+		BasePath:   basePath,
+		TrustProxy: env("TRUST_PROXY", "") == "1",
 	}
 	if err := srv.Migrate(); err != nil {
 		log.Fatal(err)

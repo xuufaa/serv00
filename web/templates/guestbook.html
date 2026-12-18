@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留言板 - 刘旭发</title><link rel="stylesheet" href="/static/app.css"></head>
-<body><main>
-<div class="top"><h1 data-i18n="guestbookTitle">留言板</h1><a href="/" data-i18n="backHome">返回主页</a></div>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留言板 - 刘旭发</title><link rel="stylesheet" href="{{.BasePath}}/static/app.css"></head>
+<body data-base-path="{{.BasePath}}"><main>
+<div class="top"><h1 data-i18n="guestbookTitle">留言板</h1><a href="{{.BasePath}}/" data-i18n="backHome">返回主页</a></div>
 <form id="guestbook-form" class="box">
   <label>标题<input name="title" maxlength="80" required></label>
   <label>称呼 / 昵称<input name="nickname" maxlength="32" required></label>
@@ -24,6 +24,6 @@
   <p>请立即复制并保存。系统不提供密码找回功能。</p>
   <label>账号名 <input id="cred-user" readonly></label>
   <label>密码 <span class="row"><input id="cred-pass" type="password" readonly><button type="button" id="toggle-cred">显示</button><button type="button" id="copy-cred">复制</button></span></label>
-  <a class="btn" href="/reply.html">前往查看回复</a>
+  <a class="btn" href="{{.BasePath}}/reply.html">前往查看回复</a>
 </div>
-</main><script src="/static/app.js"></script></body></html>
+</main><script src="{{.BasePath}}/static/app.js"></script></body></html>
