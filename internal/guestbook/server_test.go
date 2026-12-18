@@ -40,6 +40,32 @@ func TestNoReplyThreadDoesNotCreateAccount(t *testing.T) {
 	}
 }
 
+func TestHomepageRendersPersonalSiteAndGuestbookInChinese(t *testing.T) {
+	s := newTestServer(t)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	for _, content := range [][]byte{
+		[]byte(`<html lang="zh-CN">`),
+		[]byte("法律人 / 博客作者"),
+		[]byte("law.xuufaa.com"),
+		[]byte("github.com/xuufaa"),
+		[]byte("个人网站"),
+		[]byte(`href="/guestbook.html"`),
+		[]byte("测试主机"),
+	} {
+		if !bytes.Contains(rec.Body.Bytes(), content) {
+			t.Errorf("homepage missing %q", content)
+		}
+	}
+	if bytes.Contains(rec.Body.Bytes(), []byte("Go 驱动")) {
+		t.Fatal("implementation language should not appear as homepage copy")
+	}
+}
+
 func TestReplyThreadCreatesAccountAndLogin(t *testing.T) {
 	s := newTestServer(t)
 	body := []byte(`{"title":"标题","nickname":"访客","content":"请回复","need_reply":true,"username":"hello123","password":"12345678","lang":"zh-CN"}`)

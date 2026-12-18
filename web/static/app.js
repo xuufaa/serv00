@@ -1,19 +1,19 @@
 const i18n = {
   'zh-CN': {pageTitle:'刘旭发 - 个人主页',name:'刘旭发',subtitle:'法律人 / 博客作者',intro:'保持简单、稳定与纯粹，记录文字、思考与个人工具。',
-    bgmText:'♪ 背景音乐：《我在那一角落患过伤风》 - 冯曦妤',mvLabel:'MV',projectsTitle:'站外与项目',blogLabel:'法律博客：',
+    bgmText:'♪ 背景音乐：《我在那一角落患过伤风》 - 冯曦妤',mvLabel:'MV',audioFallback:'您的浏览器不支持音频播放。',projectsTitle:'站外与项目',blogLabel:'法律博客：',
     githubLabel:'GitHub：',updatesTitle:'更新记录',updatePrefix:'个人极简主页在 ',updateSuffix:'正式上线。',
     contactTitle:'联系方式',emailLabel:'电子邮箱：',wechatLabel:'微信公众号：',wechatName:'太爱自由',guestbookTip:'访客留言',
-    guestbookLink:'→ 前往留言板',footerText:'© 2026 刘旭发 · Go 驱动 · 托管于 ',guestbookTitle:'留言板',backHome:'返回主页',replyQuestion:'提交后是否需要回复？'},
+    guestbookLink:'→ 前往留言板',footerText:'© 2026 刘旭发 · 个人网站 · 托管于 ',guestbookTitle:'留言板',backHome:'返回主页',replyQuestion:'提交后是否需要回复？'},
   'zh-TW': {pageTitle:'劉旭發 - 個人主頁',name:'劉旭發',subtitle:'法律人 / 部落格作者',intro:'保持簡單、穩定與純粹，記錄文字、思考與個人工具。',
-    bgmText:'♪ 背景音樂：《我在那一角落患過傷風》 - 馮曦妤',mvLabel:'MV',projectsTitle:'站外與專案',blogLabel:'法律部落格：',
+    bgmText:'♪ 背景音樂：《我在那一角落患過傷風》 - 馮曦妤',mvLabel:'MV',audioFallback:'您的瀏覽器不支援音訊播放。',projectsTitle:'站外與專案',blogLabel:'法律部落格：',
     githubLabel:'GitHub：',updatesTitle:'更新記錄',updatePrefix:'個人極簡主頁在 ',updateSuffix:'正式上線。',
     contactTitle:'聯絡方式',emailLabel:'電子信箱：',wechatLabel:'微信公眾號：',wechatName:'太愛自由',guestbookTip:'訪客留言',
-    guestbookLink:'→ 前往留言板',footerText:'© 2026 劉旭發 · Go 驅動 · 託管於 ',guestbookTitle:'留言板',backHome:'返回主頁',replyQuestion:'提交後是否需要回覆？'},
+    guestbookLink:'→ 前往留言板',footerText:'© 2026 劉旭發 · 個人網站 · 託管於 ',guestbookTitle:'留言板',backHome:'返回主頁',replyQuestion:'提交後是否需要回覆？'},
   'en': {pageTitle:'Xufa Liu - Personal Homepage',name:'Xufa Liu',subtitle:'Legal Professional / Blogger',intro:'Keeping things simple, stable, and pure. Documenting writing, thoughts, and personal tools.',
-    bgmText:'♪ BGM: "Darling" - Fiona Fung',mvLabel:'MV',projectsTitle:'Links & Projects',blogLabel:'Law Blog:',
+    bgmText:'♪ BGM: "Darling" - Fiona Fung',mvLabel:'MV',audioFallback:'Your browser does not support the audio element.',projectsTitle:'Links & Projects',blogLabel:'Law Blog:',
     githubLabel:'GitHub:',updatesTitle:'Updates',updatePrefix:'Minimalist personal homepage launched on ',updateSuffix:'',
     contactTitle:'Contact',emailLabel:'Email:',wechatLabel:'WeChat Official Account:',wechatName:'太爱自由',guestbookTip:'Visitor Notes',
-    guestbookLink:'→ Open Guestbook',footerText:'© 2026 Xufa Liu · Go-powered · Hosted on ',guestbookTitle:'Guestbook',backHome:'Back to Home',replyQuestion:'Do you need a reply?'}
+    guestbookLink:'→ Open Guestbook',footerText:'© 2026 Xufa Liu · Personal Website · Hosted on ',guestbookTitle:'Guestbook',backHome:'Back to Home',replyQuestion:'Do you need a reply?'}
 };
 let lang='zh-CN';
 try{if(localStorage.getItem('site-lang')&&i18n[localStorage.getItem('site-lang')])lang=localStorage.getItem('site-lang')}catch(e){}
