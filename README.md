@@ -13,7 +13,7 @@ internal/db/             SQLite 打开、迁移与类型
 internal/guestbook/      HTTP 业务与权限
 web/templates/           首页（GET /）、留言、查回复、管理后台
 web/static/              样式和前端脚本
-deploy/guestbook.service systemd 示例
+deploy/                  跨平台安装器、Docker 可选安装器、systemd 示例
 Dockerfile
 docker-compose.yml
 Caddyfile
@@ -44,16 +44,56 @@ go run ./cmd/server
 - 登录按 IP 和账户分别累计失败；任一达到 10 次即锁定 10 分钟；失败响应使用统一文案并有退避。
 - 公开接口不列出 thread_id 或任意留言列表。
 
-## Docker 部署（Debian 12）
+## 一键安装（无需 Go 或 Docker）
+
+发布一个版本 tag（例如 `v1.0.0`）后，GitHub Actions 会构建 Debian/Ubuntu 的 Linux amd64/arm64 和 FreeBSD amd64/arm64 二进制并创建 Release。安装器从 Release 下载与当前系统匹配的文件，并核对 SHA-256。
+
+Debian/Ubuntu（需要 root 和 systemd）：
 
 ```bash
-sh deploy/install.sh
+curl -fsSL https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.sh | sudo sh
+```
+
+FreeBSD root 主机：
+
+```sh
+fetch -o /tmp/guestbook-install.sh https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.sh
+sh /tmp/guestbook-install.sh
+```
+
+Serv00 等无 root 的 FreeBSD 账号：
+
+```sh
+fetch -o /tmp/guestbook-install.sh https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.sh
+sh /tmp/guestbook-install.sh
+```
+
+首次安装生成随机 `ADMIN_KEY`，配置文件为 Linux `/etc/guestbook.env`、FreeBSD root `/usr/local/etc/guestbook.env` 或无 root 用户的 `~/serv00-guestbook/guestbook.env`。请保管好密钥与 SQLite 数据库。重新运行安装器会更新程序，但保留已有配置和数据库。
+
+Linux 使用 systemd；FreeBSD root 使用 rc.d。无 root 安装提供 `~/serv00-guestbook/start.sh`、`stop.sh` 和日志文件，但不能替代服务商的进程守护：请在 Serv00 面板配置后台进程/反向代理及重启后的启动方式。默认监听 `127.0.0.1:8080`；若平台分配了其他端口，可安装时设置 `PORT`（例如 `sudo env PORT=8081 sh deploy/install.sh`）或 `LISTEN_ADDR=地址:端口`。域名、HTTPS 与代理端口映射仍需在服务器或托管商面板配置。
+
+指定版本安装示例（以 Linux root 为例）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.sh \
+  | sudo env VERSION=v1.0.0 sh
+```
+
+主页的背景音乐与 MV 直接从 Cloudflare R2 加载，不随网站部署或迁移：
+
+- 背景音乐：《我在那一角落患过伤风》- 冯曦妤：`https://r2.xuufaa.com/mp3/darling.mp3`
+- MV：`https://r2.xuufaa.com/video/darling.mp4`
+
+## 可选 Docker 部署
+
+Docker 不是必需依赖。若已安装 Docker Compose，可从仓库检出目录运行：
+
+```bash
+sh deploy/install-docker.sh
 docker compose logs --tail=100 guestbook
 ```
 
-首次运行会创建权限为 `600` 的 `.env` 并生成随机 `ADMIN_KEY`；请备份该文件到安全位置。已有 `.env` 不会被覆盖，需自行配置至少 32 位的 `ADMIN_KEY`。
-
-宿主机默认只监听 `127.0.0.1:8080`，由 Caddy 或其他反向代理接入。不要把宿主机数据库目录挂载到多个容器或服务器。
+脚本首次运行创建权限为 `600` 的 `.env` 并生成随机 `ADMIN_KEY`；已有 `.env` 不会被覆盖。宿主机默认只监听 `127.0.0.1:8080`，由 Caddy 或其他反向代理接入。
 
 ### `.env` 示例
 
@@ -62,7 +102,7 @@ ADMIN_KEY=replace-with-a-random-secret
 HOST_NAME=自托管服务器
 ```
 
-## 可选 systemd 部署
+## 手动 systemd 部署（无需 Docker）
 
 ```bash
 sudo useradd --system --home /opt/guestbook --shell /usr/sbin/nologin guestbook
@@ -76,30 +116,18 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now guestbook
 ```
 
-发布二进制可从 GitHub Actions 下载 linux amd64 或 arm64 构建物。
+发布二进制可从 GitHub Release 下载；Linux 与 FreeBSD 各提供 amd64 和 arm64 构建物。
 
-## 媒体文件
+## Cloudflare R2 媒体
 
-仓库不伪造或生成音视频。附件主页引用：
-
-- `/mp3/darling.mp3`
-- `/mp4/darling.mp4`
-
-部署前自行把真实文件放入：
-
-```text
-./media/mp3/darling.mp3
-./media/mp4/darling.mp4
-```
-
-Docker 以只读方式挂载整个 `./media`；systemd 将 `MEDIA_DIR=/opt/guestbook/media`。缺少文件时页面仍保留链接，浏览器不会播放伪造媒体。
+主页通过固定的 `r2.xuufaa.com` 公共 URL 加载音乐和 MV；换服务器、操作系统或重新部署网站时不需要重新上传媒体。R2 对象与自定义域名需由 Cloudflare 账户保持可用；如将来更改对象 URL，请同步更新 `web/templates/index.html`。
 
 ## 发布与维护
 
-`.github/workflows/release.yml` 在 `main` 推送、`v*` 标签或手工触发时构建 amd64/arm64，并上传 artifact。推荐：
+`.github/workflows/release.yml` 在 `main` 推送、`v*` 标签或手工触发时运行测试并构建四个目标；构建物作为 Actions artifact 上传。推送 `v*` 标签还会生成带 SHA-256 校验文件的 GitHub Release，供一键安装器使用。推荐：
 
-- 日常合并到 `main`：自动验证并生成跨架构构建物。
-- 正式发布：打 `vX.Y.Z` 标签，下载对应 artifact 或修改 workflow 增加自动 GitHub Release。
+- 日常合并到 `main`：自动验证并生成 Linux/FreeBSD 跨架构构建物。
+- 正式发布：打 `vX.Y.Z` 标签，自动发布 Release 和安装器所需的二进制资产。
 
 不要把 `ADMIN_KEY`、密码、数据库或 `.env` 提交到 Git。修改密钥会使现有服务端会话失效，但不会改变数据库中的密码哈希。
 
