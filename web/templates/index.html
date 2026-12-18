@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>刘旭发 - 个人主页</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <div class="header-top">
+    <h1 data-i18n="name">刘旭发</h1>
+    <nav class="lang-switch" aria-label="Language Switcher">
+      <button type="button" data-lang="zh-CN" class="active">简体</button><span>/</span>
+      <button type="button" data-lang="zh-TW">繁體</button><span>/</span>
+      <button type="button" data-lang="en">EN</button>
+    </nav>
+  </div>
+  <p class="subtitle" data-i18n="subtitle">法律人 / 博客作者</p>
+  <p data-i18n="intro">保持简单、稳定与纯粹，记录文字、思考与个人工具。</p>
+  <section>
+    <p><span data-i18n="bgmText">♪ 背景音乐：《我在那一角落患过伤风》 - 冯曦妤</span>
+      <a id="mv-link" class="mv-link" href="/mp4/darling.mp4" target="_blank" rel="noopener noreferrer" data-i18n="mvLabel">MV</a></p>
+    <audio id="bgm" controls preload="metadata"><source src="/mp3/darling.mp3" type="audio/mpeg"></audio>
+  </section>
+  <section><h2 data-i18n="projectsTitle">站外与项目</h2><ul>
+    <li><strong data-i18n="blogLabel">法律博客：</strong><a href="https://law.xuufaa.com" rel="me">law.xuufaa.com</a></li>
+    <li><strong data-i18n="githubLabel">GitHub：</strong><a href="https://github.com/xuufaa" target="_blank" rel="me noopener noreferrer">github.com/xuufaa</a></li>
+  </ul></section>
+  <section><h2 data-i18n="updatesTitle">更新记录</h2><ul>
+    <li><strong>2026-12-18：</strong><span data-i18n="updatePrefix">个人极简主页在 </span>{{.HostName}}<span data-i18n="updateSuffix">正式上线。</span></li>
+  </ul></section>
+  <section><h2 data-i18n="contactTitle">联系方式</h2><ul>
+    <li><strong data-i18n="emailLabel">电子邮箱：</strong><a href="mailto:law@xuufaa.com">law@xuufaa.com</a></li>
+    <li><strong data-i18n="wechatLabel">微信公众号：</strong><span data-i18n="wechatName">太爱自由</span></li>
+  </ul></section>
+  <section class="guestbook-bar"><span data-i18n="guestbookTip">访客留言</span><a href="/guestbook.html" data-i18n="guestbookLink">→ 前往留言板</a></section>
+</main>
+<footer><p><span data-i18n="footerText">© 2026 刘旭发 · 纯静态 HTML 驱动 · 托管于 </span>{{.HostName}}</p></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

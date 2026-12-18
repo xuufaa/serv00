@@ -1,0 +1,18 @@
+[Unit]
+Description=Guestbook Go Service
+After=network.target
+
+[Service]
+Type=simple
+User=guestbook
+WorkingDirectory=/opt/guestbook
+EnvironmentFile=/etc/guestbook.env
+ExecStart=/opt/guestbook/server
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
