@@ -85,7 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.s
 
 ```sh
 fetch -o /tmp/guestbook-install.sh https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.sh
-env PORT=2404 VERSION=v1.1.0 WEB_ROOT=/usr/home/dunala/domains/xuufaa.com sh /tmp/guestbook-install.sh
+env PORT=2404 VERSION=v2.0.0 WEB_ROOT=/usr/home/dunala/domains/xuufaa.com sh /tmp/guestbook-install.sh
 ```
 
 `WEB_ROOT` 应设置为 `xuufaa.com` 的实际文档根目录。安装器不会覆盖已有的非本项目 `guestbook/index.php` 或 `.htaccess`，也不会添加或删除 DNS/Devil 绑定。Serv00 的 PHP 必须启用 cURL，站点必须允许 `.htaccess` 的 rewrite 规则；否则页面入口可能打开，但子路径 API/静态资源不会工作。安装后检查：
