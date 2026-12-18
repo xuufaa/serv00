@@ -22,7 +22,12 @@ jobs:
           cache: true
       - run: go test ./...
       - name: Check installer scripts
-        run: sh -n deploy/install.sh deploy/install-docker.sh
+        run: sh -n deploy/install.sh && sh -n deploy/install-docker.sh
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+      - name: Check PHP proxy syntax
+        run: php -l deploy/guestbook-proxy.php
 
   build:
     needs: test
@@ -70,6 +75,10 @@ jobs:
           pattern: guestbook-*
           path: dist
           merge-multiple: true
+      - name: Package Serv00 PHP proxy
+        run: |
+          cp deploy/guestbook-proxy.php dist/guestbook-proxy.php
+          cp deploy/guestbook-proxy.htaccess dist/guestbook-proxy.htaccess
       - name: Create checksums
         run: cd dist && sha256sum guestbook-* > SHA256SUMS
       - name: Publish GitHub release

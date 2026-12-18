@@ -2,7 +2,7 @@
 
 基于 Go 标准 HTTP 服务、SQLite 和嵌入式模板的单体个人主页与私密留言系统。根目录保留最小部署文件；数据、发布物和媒体相互分离。
 
-访问 `/` 即为个人网站首页，HTML 源文件位于 `web/templates/index.html`，页面文案和语言切换由 HTML/JavaScript 提供；Go 只在服务端注入可配置的托管名称。
+访问 `/` 即为个人网站首页，HTML 源文件位于 `web/templates/index.html`，页面文案和语言切换由 HTML/JavaScript 提供；Go 在服务端注入可配置的托管名称和部署路径前缀。
 
 ## 目录
 
@@ -78,6 +78,25 @@ Linux 使用 systemd；FreeBSD root 使用 rc.d。无 root 安装提供 `~/serv0
 curl -fsSL https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.sh \
   | sudo env VERSION=v1.0.0 sh
 ```
+
+### Serv00：挂载到现有 PHP 网站的 `/guestbook/`
+
+无需新增 DNS，也不改动 `xuufaa.com` 的 PHP 根网站或 Devil 域名绑定。无 root 安装会将 Go 服务限制在本机 `127.0.0.1:2404`，并在现有站点目录下创建 `guestbook/index.php` 与 `.htaccess`；PHP 入口将带有 `/guestbook/` 前缀的页面、静态文件和 API 请求转发给 Go 服务。只有设置 `WEB_ROOT` 时才启用这个挂载模式；未设置时，安装器保留独立服务部署方式。此功能要求发布含 PHP 代理文件的版本后再安装，命令中的版本号需使用该新版本 tag。
+
+```sh
+fetch -o /tmp/guestbook-install.sh https://raw.githubusercontent.com/xuufaa/serv00/main/deploy/install.sh
+env PORT=2404 VERSION=v1.1.0 WEB_ROOT=/usr/home/dunala/domains/xuufaa.com sh /tmp/guestbook-install.sh
+```
+
+`WEB_ROOT` 应设置为 `xuufaa.com` 的实际文档根目录。安装器不会覆盖已有的非本项目 `guestbook/index.php` 或 `.htaccess`，也不会添加或删除 DNS/Devil 绑定。Serv00 的 PHP 必须启用 cURL，站点必须允许 `.htaccess` 的 rewrite 规则；否则页面入口可能打开，但子路径 API/静态资源不会工作。安装后检查：
+
+```sh
+curl -i https://xuufaa.com/guestbook/
+curl -i https://xuufaa.com/guestbook/static/app.css
+curl -i https://xuufaa.com/guestbook/api/threads
+```
+
+最后一个 GET 应返回应用的 `405 Method Not Allowed`（而非 PHP/Apache 的 404），表示 API 路由已转发。应用数据和管理密钥仍在 `~/serv00-guestbook/`，PHP 入口配置位于 `xuufaa.com/guestbook/`。
 
 主页的背景音乐与 MV 直接从 Cloudflare R2 加载，不随网站部署或迁移：
 

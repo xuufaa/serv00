@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留言管理后台</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/static/app.css"></head>
-<body><main>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留言管理后台</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="{{.BasePath}}/static/app.css"></head>
+<body data-base-path="{{.BasePath}}"><main>
 <h1>留言管理后台</h1>
 <div class="row"><input id="admin-key" type="password" placeholder="ADMIN_KEY"><button id="load-admin" type="button">加载留言</button></div>
 <p id="admin-status" class="status"></p><section id="admin-list"></section>
-</main><script src="/static/app.js"></script></body></html>
+</main><script src="{{.BasePath}}/static/app.js"></script></body></html>

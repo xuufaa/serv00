@@ -24,13 +24,56 @@ import (
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9]{2,9}$`)
 
 type Server struct {
-	DB       *db.Store
-	AdminKey string
-	HostName string
-	MediaDir string
+	DB         *db.Store
+	AdminKey   string
+	HostName   string
+	MediaDir   string
+	BasePath   string
+	TrustProxy bool
 }
 
 func (s *Server) Migrate() error { return s.DB.Migrate() }
+
+func NormalizeBasePath(path string) (string, error) {
+	if path == "" || path == "/" {
+		return "", nil
+	}
+	if !strings.HasPrefix(path, "/") {
+		return "", errors.New("BASE_PATH must start with a slash")
+	}
+	path = strings.TrimSuffix(path, "/")
+	if path == "" {
+		return "", errors.New("BASE_PATH must be a single absolute path")
+	}
+	for _, segment := range strings.Split(path[1:], "/") {
+		if segment == "" || segment == "." || segment == ".." {
+			return "", errors.New("BASE_PATH must contain non-empty path segments")
+		}
+		for _, r := range segment {
+			if !(r >= 'a' && r <= 'z') && !(r >= 'A' && r <= 'Z') &&
+				!(r >= '0' && r <= '9') && r != '-' && r != '_' && r != '.' && r != '~' {
+				return "", errors.New("BASE_PATH contains unsupported characters")
+			}
+		}
+	}
+	return path, nil
+}
+
+type pageTemplateData struct {
+	HostName string
+	BasePath string
+}
+
+func (s *Server) pageData() pageTemplateData {
+	return pageTemplateData{HostName: s.HostName, BasePath: s.BasePath}
+}
+
+func (s *Server) sessionCookiePath() string {
+	if s.BasePath == "" {
+		return "/"
+	}
+	return s.BasePath + "/"
+}
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -46,13 +89,13 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/", "/index.html":
-		s.render(w, "index.html", map[string]string{"HostName": s.HostName})
+		s.render(w, "index.html", s.pageData())
 	case "/guestbook.html":
-		s.render(w, "guestbook.html", nil)
+		s.render(w, "guestbook.html", s.pageData())
 	case "/reply.html":
-		s.render(w, "reply.html", nil)
+		s.render(w, "reply.html", s.pageData())
 	case "/admin.html":
-		s.render(w, "admin.html", nil)
+		s.render(w, "admin.html", s.pageData())
 	case "/api/threads", "/api/guestbook":
 		s.threads(w, r)
 	case "/api/login":
@@ -111,6 +154,12 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func (s *Server) clientIP(r *http.Request) string {
+	if s.TrustProxy {
+		forwarded := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0])
+		if ip := net.ParseIP(forwarded); ip != nil {
+			return ip.String()
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
@@ -394,7 +443,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		respond(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "登录失败"})
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "gb_session", Value: token, Path: "/", HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode, MaxAge: 1800})
+	http.SetCookie(w, &http.Cookie{Name: "gb_session", Value: token, Path: s.sessionCookiePath(), HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode, MaxAge: 1800})
 	respond(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -488,7 +537,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: "gb_session", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: "gb_session", Value: "", Path: s.sessionCookiePath(), HttpOnly: true, MaxAge: -1})
 	respond(w, http.StatusOK, map[string]any{"ok": true})
 }
 
