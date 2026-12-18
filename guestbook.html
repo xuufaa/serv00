@@ -1,0 +1,447 @@
+<?php
+declare(strict_types=1);
+
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+
+// 替换为你的 Serv00 数据库配置与密钥
+const DB_HOST = 'localhost';
+const DB_NAME = 'your_db_name';
+const DB_USER = 'your_db_user';
+const DB_PASS = 'your_db_password';
+
+const TURNSTILE_SECRET = 'your_turnstile_secret_key';
+const ADMIN_KEY = 'change_this_to_a_strong_random_secret';
+const IP_HASH_SALT = 'change_this_ip_salt';
+
+const GATE_COOKIE_NAME = 'gb_gate';
+const GATE_SECRET = 'change_this_to_a_long_random_gate_secret';
+const GATE_TTL = 1800; // 30 分钟
+
+function respond(int $code, array $payload): void {
+    http_response_code($code);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function getPdo(): PDO {
+    $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
+    return new PDO($dsn, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+}
+
+function clientIp(): string {
+    // 若确认流量仅经可信 Cloudflare 反代且已做源站防直连，可按需启用 HTTP_CF_CONNECTING_IP
+    return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+}
+
+function clientIpHash(): string {
+    return hash('sha256', IP_HASH_SALT . '|' . clientIp());
+}
+
+function isHttps(): bool {
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        return true;
+    }
+    return (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+}
+
+function verifyTurnstile(string $token): bool {
+    if (TURNSTILE_SECRET === 'your_turnstile_secret_key') {
+        return false; // 生产环境必须配置真实 Secret Key
+    }
+    if ($token === '') {
+        return false;
+    }
+
+    $payload = http_build_query([
+        'secret' => TURNSTILE_SECRET,
+        'response' => $token,
+        'remoteip' => clientIp(),
+    ]);
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init('https://challenges.cloudflare.com/turnstile/v0/siteverify');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 8,
+        ]);
+        $raw = curl_exec($ch);
+        curl_close($ch);
+    } else {
+        $ctx = stream_context_create([
+            'http' => [
+                'method' => 'POST',
+                'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
+                'content' => $payload,
+                'timeout' => 8,
+            ],
+        ]);
+        $raw = @file_get_contents('https://challenges.cloudflare.com/turnstile/v0/siteverify', false, $ctx);
+    }
+
+    if (!is_string($raw) || $raw === '') {
+        return false;
+    }
+    $data = json_decode($raw, true);
+    return is_array($data) && !empty($data['success']);
+}
+
+function issueGateCookie(): void {
+    $exp = time() + GATE_TTL;
+    $nonce = bin2hex(random_bytes(8));
+    $uaHash = substr(hash('sha256', $_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 16);
+    $payload = $exp . '.' . $nonce . '.' . $uaHash;
+    $sig = hash_hmac('sha256', $payload, GATE_SECRET);
+    $token = rtrim(strtr(base64_encode($payload . '.' . $sig), '+/', '-_'), '=');
+
+    setcookie(GATE_COOKIE_NAME, $token, [
+        'expires' => $exp,
+        'path' => '/',
+        'secure' => isHttps(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function requireGate(): void {
+    $raw = $_COOKIE[GATE_COOKIE_NAME] ?? '';
+    if (!is_string($raw) || $raw === '') {
+        respond(403, ['ok' => false, 'error' => '请先从主页完成人机验证']);
+    }
+    $b64 = strtr($raw, '-_', '+/');
+    $pad = strlen($b64) % 4;
+    if ($pad > 0) {
+        $b64 .= str_repeat('=', 4 - $pad);
+    }
+    $decoded = base64_decode($b64, true);
+    if (!is_string($decoded)) {
+        respond(403, ['ok' => false, 'error' => '门禁凭证无效，请重新验证']);
+    }
+    $parts = explode('.', $decoded);
+    if (count($parts) !== 4) {
+        respond(403, ['ok' => false, 'error' => '门禁凭证无效，请重新验证']);
+    }
+    [$expStr, $nonce, $uaHash, $sig] = $parts;
+    if (!ctype_digit($expStr) || (int)$expStr < time()) {
+        respond(403, ['ok' => false, 'error' => '人机验证已过期，请重新验证']);
+    }
+    $currentUaHash = substr(hash('sha256', $_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 16);
+    if (!hash_equals($uaHash, $currentUaHash)) {
+        respond(403, ['ok' => false, 'error' => '门禁凭证与当前浏览器不匹配，请重新验证']);
+    }
+    $payload = $expStr . '.' . $nonce . '.' . $uaHash;
+    $expected = hash_hmac('sha256', $payload, GATE_SECRET);
+    if (!hash_equals($expected, $sig)) {
+        respond(403, ['ok' => false, 'error' => '门禁凭证无效，请重新验证']);
+    }
+}
+
+function generateSuggestedUsername(PDO $pdo, string $base): string {
+    $clean = preg_replace('/[^A-Za-z0-9]/', '', $base) ?: 'user';
+    for ($i = 0; $i < 8; $i++) {
+        $suffix = (string)random_int(10, 999);
+        $prefixLen = max(2, 9 - strlen($suffix));
+        $candidate = substr($clean, 0, $prefixLen) . $suffix;
+        $stmt = $pdo->prepare('SELECT 1 FROM gb_accounts WHERE username = :u LIMIT 1');
+        $stmt->execute([':u' => $candidate]);
+        if (!$stmt->fetch()) {
+            return $candidate;
+        }
+    }
+    return 'u' . substr(bin2hex(random_bytes(4)), 0, 8);
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$action = (string)($_GET['action'] ?? '');
+
+// 后台读取私密留言列表（禁止公开列表暴露）
+if ($method === 'GET') {
+    $key = $_SERVER['HTTP_X_ADMIN_KEY'] ?? '';
+    if ($key === '' || !hash_equals(ADMIN_KEY, $key)) {
+        respond(403, ['ok' => false, 'error' => 'Private guestbook']);
+    }
+    try {
+        $pdo = getPdo();
+        $stmt = $pdo->query(
+            'SELECT t.thread_id, t.title, t.nickname, t.contact, t.content, t.need_reply,
+                    t.reply_content, t.replied_at, t.lang, t.created_at,
+                    a.username AS account_username, a.recovery_email
+             FROM gb_threads t
+             LEFT JOIN gb_accounts a ON t.account_id = a.id
+             ORDER BY t.id DESC
+             LIMIT 100'
+        );
+        respond(200, ['ok' => true, 'threads' => $stmt->fetchAll()]);
+    } catch (Throwable $e) {
+        respond(500, ['ok' => false, 'error' => 'Database error']);
+    }
+}
+
+$raw = file_get_contents('php://input') ?: '';
+$input = json_decode($raw, true);
+if (!is_array($input)) {
+    respond(400, ['ok' => false, 'error' => 'Invalid JSON']);
+}
+
+// 管理员回复
+if ($method === 'PATCH' || $action === 'reply') {
+    $key = $_SERVER['HTTP_X_ADMIN_KEY'] ?? '';
+    if ($key === '' || !hash_equals(ADMIN_KEY, $key)) {
+        respond(401, ['ok' => false, 'error' => 'Unauthorized']);
+    }
+    $threadId = trim((string)($input['thread_id'] ?? ''));
+    $reply = trim((string)($input['reply_content'] ?? ''));
+    if ($threadId === '' || mb_strlen($reply) < 1 || mb_strlen($reply) > 1000) {
+        respond(400, ['ok' => false, 'error' => 'Invalid reply payload']);
+    }
+    try {
+        $pdo = getPdo();
+        $stmt = $pdo->prepare(
+            'UPDATE gb_threads
+             SET reply_content = :reply, replied_at = NOW()
+             WHERE thread_id = :tid'
+        );
+        $stmt->execute([':reply' => $reply, ':tid' => $threadId]);
+        respond(200, ['ok' => true]);
+    } catch (Throwable $e) {
+        respond(500, ['ok' => false, 'error' => 'Failed to save reply']);
+    }
+}
+
+if ($method !== 'POST') {
+    respond(405, ['ok' => false, 'error' => 'Method not allowed']);
+}
+
+// 0. 首页入口门禁：校验 Turnstile -> 种 HttpOnly 签名 Cookie
+if ($action === 'gate') {
+    $token = trim((string)($input['cf_turnstile_token'] ?? ''));
+    if (!verifyTurnstile($token)) {
+        respond(403, ['ok' => false, 'error' => '人机验证未通过']);
+    }
+    issueGateCookie();
+    respond(200, ['ok' => true, 'expires_in' => GATE_TTL]);
+}
+
+// 2. 绑定账号：核销一次性短效 bind_token（不重跑 Turnstile）
+if ($action === 'bind_account') {
+    $threadId = trim((string)($input['thread_id'] ?? ''));
+    $bindToken = trim((string)($input['bind_token'] ?? ''));
+    $username = trim((string)($input['username'] ?? ''));
+    $password = (string)($input['password'] ?? '');
+    $email = trim((string)($input['email'] ?? ''));
+
+    if ($threadId === '' || $bindToken === '') {
+        respond(400, ['ok' => false, 'error' => 'Missing bind token']);
+    }
+    if (!preg_match('/^[A-Za-z0-9]{2,9}$/', $username)) {
+        respond(400, ['ok' => false, 'error' => '账号名需为 2～9 位英文或数字']);
+    }
+    $passLen = strlen($password);
+    if ($passLen < 8 || $passLen > 16) {
+        respond(400, ['ok' => false, 'error' => '密码长度需为 8～16 位']);
+    }
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        respond(400, ['ok' => false, 'error' => '邮箱格式不正确']);
+    }
+
+    try {
+        $pdo = getPdo();
+        $pdo->beginTransaction();
+
+        $tokenHash = hash('sha256', $bindToken);
+        $tStmt = $pdo->prepare(
+            'SELECT thread_id, expires_at, used_at
+             FROM gb_bind_tokens
+             WHERE token_hash = :h
+             FOR UPDATE'
+        );
+        $tStmt->execute([':h' => $tokenHash]);
+        $tok = $tStmt->fetch();
+
+        if (!$tok || $tok['thread_id'] !== $threadId || $tok['used_at'] !== null || strtotime($tok['expires_at']) < time()) {
+            $pdo->rollBack();
+            respond(400, ['ok' => false, 'error' => '绑定凭证已失效或已使用']);
+        }
+
+        $uStmt = $pdo->prepare('SELECT id FROM gb_accounts WHERE username = :u LIMIT 1');
+        $uStmt->execute([':u' => $username]);
+        if ($uStmt->fetch()) {
+            $pdo->rollBack();
+            respond(409, [
+                'ok' => false,
+                'error' => '账号名已占用',
+                'suggested_username' => generateSuggestedUsername($pdo, $username),
+            ]);
+        }
+
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+        $hash = password_hash($password, $algo);
+
+        $insAcc = $pdo->prepare(
+            'INSERT INTO gb_accounts (username, password_hash, recovery_email)
+             VALUES (:u, :p, :e)'
+        );
+        $insAcc->execute([':u' => $username, ':p' => $hash, ':e' => $email]);
+        $accountId = (int)$pdo->lastInsertId();
+
+        $updThread = $pdo->prepare(
+            'UPDATE gb_threads
+             SET account_id = :aid, need_reply = 1
+             WHERE thread_id = :tid'
+        );
+        $updThread->execute([':aid' => $accountId, ':tid' => $threadId]);
+
+        $markUsed = $pdo->prepare('UPDATE gb_bind_tokens SET used_at = NOW() WHERE token_hash = :h');
+        $markUsed->execute([':h' => $tokenHash]);
+
+        $pdo->commit();
+        respond(200, [
+            'ok' => true,
+            'credentials' => [
+                'username' => $username,
+                'password' => $password,
+                'email' => $email,
+            ],
+        ]);
+    } catch (Throwable $e) {
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        respond(500, ['ok' => false, 'error' => 'Failed to bind account']);
+    }
+}
+
+// 3. 查回复登录（门禁校验 + IP 限频 + 账号锁定 10 分钟）
+if ($action === 'lookup') {
+    requireGate();
+
+    $username = trim((string)($input['username'] ?? ''));
+    $password = (string)($input['password'] ?? '');
+    if ($username === '' || $password === '') {
+        respond(400, ['ok' => false, 'error' => '账号或密码错误']);
+    }
+
+    try {
+        $pdo = getPdo();
+        $ipHash = clientIpHash();
+        $now = time();
+
+        $limStmt = $pdo->prepare('SELECT failed_attempts, locked_until FROM gb_login_limits WHERE ip_hash = :h LIMIT 1');
+        $limStmt->execute([':h' => $ipHash]);
+        $lim = $limStmt->fetch();
+        if ($lim && $lim['locked_until'] && strtotime($lim['locked_until']) > $now) {
+            respond(429, ['ok' => false, 'error' => '尝试过于频繁，请 10 分钟后再试']);
+        }
+
+        $accStmt = $pdo->prepare(
+            'SELECT id, password_hash, failed_attempts, locked_until
+             FROM gb_accounts
+             WHERE username = :u
+             LIMIT 1'
+        );
+        $accStmt->execute([':u' => $username]);
+        $acc = $accStmt->fetch();
+
+        if ($acc && $acc['locked_until'] && strtotime($acc['locked_until']) > $now) {
+            respond(429, ['ok' => false, 'error' => '该账号已锁定，请 10 分钟后再试']);
+        }
+
+        $valid = $acc && password_verify($password, $acc['password_hash']);
+        if (!$valid) {
+            $ipFails = ($lim ? (int)$lim['failed_attempts'] : 0) + 1;
+            $ipLock = $ipFails >= 10 ? date('Y-m-d H:i:s', $now + 600) : null;
+            $pdo->prepare(
+                'INSERT INTO gb_login_limits (ip_hash, failed_attempts, locked_until)
+                 VALUES (:h, :f, :l)
+                 ON DUPLICATE KEY UPDATE failed_attempts = :f, locked_until = :l'
+            )->execute([':h' => $ipHash, ':f' => $ipFails, ':l' => $ipLock]);
+
+            if ($acc) {
+                $accFails = (int)$acc['failed_attempts'] + 1;
+                $accLock = $accFails >= 10 ? date('Y-m-d H:i:s', $now + 600) : null;
+                $pdo->prepare(
+                    'UPDATE gb_accounts SET failed_attempts = :f, locked_until = :l WHERE id = :id'
+                )->execute([':f' => $accFails, ':l' => $accLock, ':id' => $acc['id']]);
+            }
+
+            // 递增退避（上限 1.2 秒），避免无限制占满 PHP worker
+            $backoff = min(1200000, $ipFails * 120000);
+            usleep($backoff);
+            respond(401, ['ok' => false, 'error' => '账号或密码错误']);
+        }
+
+        $pdo->prepare('DELETE FROM gb_login_limits WHERE ip_hash = :h')->execute([':h' => $ipHash]);
+        $pdo->prepare('UPDATE gb_accounts SET failed_attempts = 0, locked_until = NULL WHERE id = :id')
+            ->execute([':id' => $acc['id']]);
+
+        $tStmt = $pdo->prepare(
+            'SELECT thread_id, title, nickname, content, reply_content, replied_at, created_at
+             FROM gb_threads
+             WHERE account_id = :aid
+             ORDER BY id DESC'
+        );
+        $tStmt->execute([':aid' => $acc['id']]);
+        respond(200, ['ok' => true, 'threads' => $tStmt->fetchAll()]);
+    } catch (Throwable $e) {
+        respond(500, ['ok' => false, 'error' => 'Lookup failed']);
+    }
+}
+
+// 1. 默认 POST：门禁校验 -> 写入私密留言 -> 签发一次性短效 bind_token
+requireGate();
+
+$title = mb_substr(trim((string)($input['title'] ?? '')), 0, 80);
+$nickname = mb_substr(trim((string)($input['nickname'] ?? '')), 0, 32);
+$contact = mb_substr(trim((string)($input['contact'] ?? '')), 0, 80);
+$content = trim((string)($input['content'] ?? ''));
+$lang = in_array(($input['lang'] ?? 'zh-CN'), ['zh-CN', 'zh-TW', 'en'], true) ? $input['lang'] : 'zh-CN';
+
+if ($title === '' || $nickname === '' || mb_strlen($content) < 2 || mb_strlen($content) > 1000) {
+    respond(400, ['ok' => false, 'error' => '请完整填写标题、称呼和留言内容']);
+}
+
+try {
+    $pdo = getPdo();
+    $threadId = 'GB-' . strtoupper(bin2hex(random_bytes(5)));
+    $bindToken = bin2hex(random_bytes(24));
+    $bindHash = hash('sha256', $bindToken);
+    $expiresAt = date('Y-m-d H:i:s', time() + 600);
+
+    $pdo->beginTransaction();
+    $ins = $pdo->prepare(
+        'INSERT INTO gb_threads (thread_id, title, nickname, contact, content, visibility, lang)
+         VALUES (:tid, :title, :nick, :contact, :content, "private", :lang)'
+    );
+    $ins->execute([
+        ':tid' => $threadId,
+        ':title' => $title,
+        ':nick' => $nickname,
+        ':contact' => $contact,
+        ':content' => $content,
+        ':lang' => $lang,
+    ]);
+
+    $insTok = $pdo->prepare(
+        'INSERT INTO gb_bind_tokens (token_hash, thread_id, expires_at)
+         VALUES (:h, :tid, :exp)'
+    );
+    $insTok->execute([':h' => $bindHash, ':tid' => $threadId, ':exp' => $expiresAt]);
+    $pdo->commit();
+
+    respond(201, [
+        'ok' => true,
+        'thread_id' => $threadId,
+        'bind_token' => $bindToken,
+        'expires_in' => 600,
+    ]);
+} catch (Throwable $e) {
+    if (isset($pdo) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    respond(500, ['ok' => false, 'error' => 'Failed to save message']);
+}

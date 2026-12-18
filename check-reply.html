@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>查看回复 - 刘旭发</title>
+  <style>
+    body {
+      max-width: 640px;
+      margin: 8vh auto;
+      padding: 0 20px;
+      font: 16px/1.75 system-ui, -apple-system, sans-serif;
+      color: #1f2328;
+      background: #fff;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 4px 0 0;
+      font-size: 1.5rem;
+    }
+    .nav-links {
+      display: flex;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .lang-switch {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #59636e;
+      margin-top: 6px;
+    }
+    .lang-switch button {
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      font: inherit;
+      color: #59636e;
+      cursor: pointer;
+    }
+    .lang-switch button:hover {
+      color: #0969da;
+    }
+    .lang-switch button.active {
+      color: #1f2328;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    a {
+      color: #0969da;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .box {
+      border: 1px solid #d8dee4;
+      border-radius: 8px;
+      padding: 18px;
+      background: #fafbfc;
+      margin-bottom: 20px;
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: #59636e;
+      margin-bottom: 4px;
+    }
+    .field input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font: 14px/1.6 system-ui, sans-serif;
+      background: #fff;
+    }
+    .row-inline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .row-inline input {
+      flex: 1;
+    }
+    .btn {
+      border: 1px solid #d0d7de;
+      background: #f6f8fa;
+      color: #1f2328;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font: 14px/1.4 system-ui, sans-serif;
+      cursor: pointer;
+      display: inline-block;
+    }
+    .btn-primary {
+      border-color: #0969da;
+      background: #0969da;
+      color: #fff;
+    }
+    .alert {
+      border: 1px solid #d8dee4;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .alert-error {
+      border-color: #cf222e;
+      background: #fff8f8;
+      color: #a40e26;
+    }
+    .alert-warn {
+      border-color: #9a6700;
+      background: #fffcf0;
+      color: #7d4e00;
+    }
+    .thread-card {
+      border: 1px solid #d0d7de;
+      border-radius: 8px;
+      padding: 16px;
+      background: #fff;
+      margin-bottom: 14px;
+    }
+    .thread-meta {
+      font-size: 12px;
+      color: #59636e;
+      margin-bottom: 6px;
+    }
+    .thread-title {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+    .thread-content {
+      margin: 0;
+      white-space: pre-wrap;
+      font-size: 14px;
+    }
+    .reply-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-left: 3px solid #0969da;
+      background: #f0f6fc;
+      border-radius: 0 6px 6px 0;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+    .badge-pending {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eaeef2;
+      color: #59636e;
+      margin-bottom: 8px;
+    }
+    .badge-replied {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dafbe1;
+      color: #116329;
+      margin-bottom: 8px;
+    }
+    footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid #eaeef2;
+      font-size: 14px;
+      color: #59636e;
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <div class="nav-links">
+        <a href="/" data-i18n="backHome">← 返回主页</a>
+        <a href="/guestbook.html" data-i18n="backGuestbook">前往留言板</a>
+      </div>
+      <h1 data-i18n="title">查看回复</h1>
+    </div>
+    <nav class="lang-switch" aria-label="Language Switcher">
+      <button type="button" data-lang="zh-CN" class="active">简体</button>
+      <span>/</span>
+      <button type="button" data-lang="zh-TW">繁體</button>
+      <span>/</span>
+      <button type="button" data-lang="en">EN</button>
+    </nav>
+  </div>
+
+  <!-- 步骤 M：查看回复入口 -->
+  <section id="entry-panel" class="box">
+    <p style="margin:0 0 12px;font-size:14px;color:#59636e;" data-i18n="entryDesc">
+      请使用留言时生成的查回复凭证登录；连续输错 10 次将锁定 10 分钟。
+    </p>
+    <button type="button" id="start-login-btn" class="btn btn-primary" data-i18n="startLoginBtn">查看回复</button>
+  </section>
+
+  <!-- 步骤 N：凭证登录表单 -->
+  <section id="login-panel" class="box" hidden>
+    <form id="lookup-form">
+      <div class="field">
+        <label for="lookup-user" data-i18n="userLabel">账号名（2～9位英文或数字）</label>
+        <input id="lookup-user" type="text" pattern="[A-Za-z0-9]{2,9}" maxlength="9" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="lookup-pass" data-i18n="passLabel">密码（8～16位）</label>
+        <div class="row-inline">
+          <input id="lookup-pass" type="password" minlength="8" maxlength="16" required autocomplete="current-password">
+          <button type="button" class="btn" id="toggle-pass-btn" data-i18n="showBtn">显示</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary" id="lookup-submit" data-i18n="loginSubmitBtn">登录并查看</button>
+        <button type="button" class="btn" id="cancel-login-btn" data-i18n="cancelBtn">返回入口</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 门禁 / 锁定 / 错误提示区 -->
+  <section id="feedback-panel" hidden></section>
+
+  <!-- 步骤 R / S / Q：私密留言与回复展示区 -->
+  <section id="result-panel" hidden></section>
+
+  <footer>
+    <span data-i18n="footerText">© 2026 刘旭发 · 托管于 </span>
+    <a href="https://serv00.com" target="_blank" rel="noopener noreferrer">Serv00</a>
+  </footer>
+
+  <script>
+    let currentLang = 'zh-CN';
+
+    const i18n = {
+      'zh-CN': {
+        pageTitle: '查看回复 - 刘旭发',
+        backHome: '← 返回主页',
+        backGuestbook: '前往留言板',
+        title: '查看回复',
+        entryDesc: '请使用留言时生成的查回复凭证登录；连续输错 10 次将锁定 10 分钟。',
+        startLoginBtn: '查看回复',
+        userLabel: '账号名（2～9位英文或数字）',
+        passLabel: '密码（8～16位）',
+        showBtn: '显示',
+        hideBtn: '隐藏',
+        loginSubmitBtn: '登录并查看',
+        cancelBtn: '返回入口',
+        verifying: '正在核对凭证...',
+        gateRequired: '请先从主页完成人机验证后再查看回复。',
+        goHomeBtn: '返回主页完成验证',
+        lockedHint: '若此前绑定了找回邮箱，可联系站长通过邮箱核验重置凭证。',
+        pendingBadge: '已提交未回复',
+        repliedBadge: '已回复',
+        adminReplyLabel: '后台回复：',
+        emptyThreads: '该账号名下暂无关联的私密留言。',
+        footerText: '© 2026 刘旭发 · 托管于 '
+      },
+      'zh-TW': {
+        pageTitle: '查看回覆 - 劉旭發',
+        backHome: '← 返回主頁',
+        backGuestbook: '前往留言板',
+        title: '查看回覆',
+        entryDesc: '請使用留言時產生的查回覆憑證登入；連續輸錯 10 次將鎖定 10 分鐘。',
+        startLoginBtn: '查看回覆',
+        userLabel: '帳號名（2～9位英文或數字）',
+        passLabel: '密碼（8～16位）',
+        showBtn: '顯示',
+        hideBtn: '隱藏',
+        loginSubmitBtn: '登入並查看',
+        cancelBtn: '返回入口',
+        verifying: '正在核對憑證...',
+        gateRequired: '請先從主頁完成人機驗證後再查看回覆。',
+        goHomeBtn: '返回主頁完成驗證',
+        lockedHint: '若此前綁定了找回信箱，可聯繫站長透過信箱核驗重設憑證。',
+        pendingBadge: '已提交未回覆',
+        repliedBadge: '已回覆',
+        adminReplyLabel: '後台回覆：',
+        emptyThreads: '該帳號名下尚無關聯的私密留言。',
+        footerText: '© 2026 劉旭發 · 託管於 '
+      },
+      'en': {
+        pageTitle: 'Check Reply - Xufa Liu',
+        backHome: '← Back to Home',
+        backGuestbook: 'Go to Guestbook',
+        title: 'Check Reply',
+        entryDesc: 'Sign in with the credentials saved when submitting your note. 10 failed attempts lock for 10 minutes.',
+        startLoginBtn: 'Check Reply',
+        userLabel: 'Username (2-9 alphanumeric chars)',
+        passLabel: 'Password (8-16 chars)',
+        showBtn: 'Show',
+        hideBtn: 'Hide',
+        loginSubmitBtn: 'Sign In & View',
+        cancelBtn: 'Back',
+        verifying: 'Checking credentials...',
+        gateRequired: 'Please complete human verification on the homepage before checking replies.',
+        goHomeBtn: 'Return to Homepage',
+        lockedHint: 'If a recovery email was bound, contact the site owner for manual verification.',
+        pendingBadge: 'Submitted, awaiting reply',
+        repliedBadge: 'Replied',
+        adminReplyLabel: 'Admin Reply: ',
+        emptyThreads: 'No private notes found under this account.',
+        footerText: '© 2026 Xufa Liu · Hosted on '
+      }
+    };
+
+    const langButtons = document.querySelectorAll('.lang-switch button');
+    const entryPanel = document.getElementById('entry-panel');
+    const loginPanel = document.getElementById('login-panel');
+    const feedbackPanel = document.getElementById('feedback-panel');
+    const resultPanel = document.getElementById('result-panel');
+    const passInput = document.getElementById('lookup-pass');
+    const togglePassBtn = document.getElementById('toggle-pass-btn');
+
+    function setLanguage(lang) {
+      currentLang = i18n[lang] ? lang : 'zh-CN';
+      const dict = i18n[currentLang];
+      document.documentElement.lang = currentLang;
+      document.title = dict.pageTitle;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key] !== undefined) el.textContent = dict[key];
+      });
+      togglePassBtn.textContent = passInput.type === 'password' ? dict.showBtn : dict.hideBtn;
+      langButtons.forEach((btn) => btn.classList.toggle('active', btn.getAttribute('data-lang') === currentLang));
+      try { localStorage.setItem('site-lang', currentLang); } catch (e) {}
+    }
+
+    langButtons.forEach((btn) => btn.addEventListener('click', () => setLanguage(btn.getAttribute('data-lang'))));
+    try {
+      const saved = localStorage.getItem('site-lang');
+      if (saved && i18n[saved]) currentLang = saved;
+    } catch (e) {}
+    setLanguage(currentLang);
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '<')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showFeedback(type, message, includeHomeBtn = false, includeLockHint = false) {
+      const dict = i18n[currentLang];
+      const cls = type === 'error' ? 'alert alert-error' : 'alert alert-warn';
+      const hintHtml = includeLockHint
+        ? `<div style="margin-top:6px;font-size:13px;">${escapeHtml(dict.lockedHint)}</div>`
+        : '';
+      const homeHtml = includeHomeBtn
+        ? `<div style="margin-top:10px;"><a class="btn btn-primary" href="/">${escapeHtml(dict.goHomeBtn)}</a></div>`
+        : '';
+      feedbackPanel.innerHTML = `<div class="${cls}"><div>${escapeHtml(message)}</div>${hintHtml}${homeHtml}</div>`;
+      feedbackPanel.hidden = false;
+    }
+
+    document.getElementById('start-login-btn').addEventListener('click', () => {
+      feedbackPanel.hidden = true;
+      resultPanel.hidden = true;
+      entryPanel.hidden = true;
+      loginPanel.hidden = false;
+      document.getElementById('lookup-user').focus();
+    });
+
+    document.getElementById('cancel-login-btn').addEventListener('click', () => {
+      loginPanel.hidden = true;
+      entryPanel.hidden = false;
+    });
+
+    togglePassBtn.addEventListener('click', () => {
+      const toText = passInput.type === 'password';
+      passInput.type = toText ? 'text' : 'password';
+      togglePassBtn.textContent = toText ? i18n[currentLang].hideBtn : i18n[currentLang].showBtn;
+    });
+
+    function renderThreads(threads) {
+      const dict = i18n[currentLang];
+      if (!Array.isArray(threads) || threads.length === 0) {
+        resultPanel.innerHTML = `<div class="alert">${escapeHtml(dict.emptyThreads)}</div>`;
+        resultPanel.hidden = false;
+        return;
+      }
+
+      resultPanel.innerHTML = threads.map((t) => {
+        const hasReply = typeof t.reply_content === 'string' && t.reply_content.trim() !== '';
+        const badge = hasReply
+          ? `<span class="badge-replied">${escapeHtml(dict.repliedBadge)}</span>`
+          : `<span class="badge-pending">${escapeHtml(dict.pendingBadge)}</span>`;
+        const replyHtml = hasReply
+          ? `<div class="reply-box"><strong>${escapeHtml(dict.adminReplyLabel)}</strong>\n${escapeHtml(t.reply_content)}</div>`
+          : '';
+        return `
+          <article class="thread-card">
+            ${badge}
+            <div class="thread-meta">${escapeHtml(t.thread_id || '')} · ${escapeHtml(t.nickname || '')} · ${escapeHtml(t.created_at || '')}</div>
+            <h2 class="thread-title">${escapeHtml(t.title || '')}</h2>
+            <p class="thread-content">${escapeHtml(t.content || '')}</p>
+            ${replyHtml}
+          </article>
+        `;
+      }).join('');
+      resultPanel.hidden = false;
+    }
+
+    document.getElementById('lookup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const dict = i18n[currentLang];
+      const submitBtn = document.getElementById('lookup-submit');
+      submitBtn.disabled = true;
+      resultPanel.hidden = true;
+      showFeedback('warn', dict.verifying);
+
+      try {
+        const res = await fetch('/api/guestbook.php?action=lookup', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('lookup-user').value.trim(),
+            password: passInput.value
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (res.status === 403) {
+          showFeedback('error', data.error || dict.gateRequired, true, false);
+          return;
+        }
+        if (res.status === 429) {
+          showFeedback('warn', data.error || '尝试过于频繁，请 10 分钟后再试', false, true);
+          return;
+        }
+        if (!res.ok || !data.ok) {
+          showFeedback('error', data.error || '账号或密码错误', false, false);
+          return;
+        }
+
+        feedbackPanel.hidden = true;
+        renderThreads(data.threads || []);
+      } catch (err) {
+        showFeedback('error', '网络异常，请稍后再试');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
